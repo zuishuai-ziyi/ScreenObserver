@@ -1,0 +1,9 @@
+<Window x:Class="Reviewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ScreenObserver Reviewer" Width="1280" Height="800"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="Reviewer placeholder" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
+</Window>

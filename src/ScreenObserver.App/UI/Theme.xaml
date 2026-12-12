@@ -1,0 +1,6 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- §4.5 dark neutral theme -->
+    <sys:String x:Key="Theme.Name">ScreenObserverDark</sys:String>
+</ResourceDictionary>

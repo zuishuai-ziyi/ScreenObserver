@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Reviewer/Reviewer.csproj" />
+    <Project Path="src/ScreenObserver.App/ScreenObserver.App.csproj" />
+    <Project Path="src/ScreenObserver.Core/ScreenObserver.Core.csproj" />
+    <Project Path="src/SoCtl/SoCtl.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Core.Tests/Core.Tests.csproj" />
+    <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
+  </Folder>
+</Solution>

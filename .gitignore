@@ -1,0 +1,29 @@
+# plans are internal planning artifacts, never published
+plans/
+
+# build outputs
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+
+# tooling
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# local scratch
+tmp/
+fetch/
+
+# downloaded encoder binaries (never commit, fetched via tools/fetch-ffmpeg.ps1)
+nxenc.exe
+nxprobe.exe
+ffmpeg*.zip
+ffmpeg.lock.json
+
+# publish zips
+*.zip
