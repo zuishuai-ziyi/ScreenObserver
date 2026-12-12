@@ -65,7 +65,7 @@ jobs:
           $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try
           {
-            $names = @($archive.Entries | ForEach-Object { $_.FullName })
+            $names = @($archive.Entries | ForEach-Object { [IO.Path]::GetFileName($_.FullName) })
             foreach ($must in @(
               'ScreenObserver.exe', 'Reviewer.exe', 'soctl.exe',
               'nxenc.exe', 'nxprobe.exe',
