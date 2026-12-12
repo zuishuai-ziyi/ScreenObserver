@@ -5,10 +5,13 @@
     <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>Reviewer</RootNamespace>
+    <AssemblyName>Reviewer</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.10.2" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
     <ProjectReference Include="..\ScreenObserver.Core\ScreenObserver.Core.csproj" />
   </ItemGroup>

@@ -1,9 +1,152 @@
 <Window x:Class="Reviewer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ScreenObserver Reviewer" Width="1280" Height="800"
-        WindowStartupLocation="CenterScreen">
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="Reviewer — ScreenObserver 审查器"
+        Width="1180" Height="780" MinWidth="960" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}"
+        FontFamily="{DynamicResource UiFont}">
     <Grid>
-        <TextBlock Text="Reviewer placeholder" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- left: calendar -->
+        <Border Grid.Column="0" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="选择日期" Style="{DynamicResource SectionHeader}"
+                           Margin="16,16,16,8" />
+                <Grid DockPanel.Dock="Top" Margin="16,0,16,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="MonthLabel" Grid.Column="0" VerticalAlignment="Center"
+                               Style="{DynamicResource MonoValue}" />
+                    <Button x:Name="PrevMonth" Grid.Column="1" Content="‹" Width="30" Margin="0,0,4,0"
+                            Padding="0,4" Click="OnPrevMonth" />
+                    <Button x:Name="NextMonth" Grid.Column="2" Content="›" Width="30" Padding="0,4"
+                            Click="OnNextMonth" />
+                </Grid>
+                <UniformGrid x:Name="WeekHeader" DockPanel.Dock="Top" Columns="7" Margin="16,6,16,0">
+                    <TextBlock Text="一" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="二" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="三" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="四" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="五" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="六" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                    <TextBlock Text="日" Style="{DynamicResource Caption}" HorizontalAlignment="Center" />
+                </UniformGrid>
+                <UniformGrid x:Name="CalendarGrid" Columns="7" Margin="8,4,8,8" />
+            </DockPanel>
+        </Border>
+
+        <!-- right: day content -->
+        <Grid Grid.Column="1" Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- day header -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock x:Name="DayTitle" Style="{DynamicResource SectionHeader}" FontSize="18" />
+                <TextBlock x:Name="DaySummary" Style="{DynamicResource Caption}" Margin="16,3,0,0" />
+            </StackPanel>
+
+            <!-- 24h timeline -->
+            <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                <TextBlock Text="当日时间轴" Style="{DynamicResource Caption}" Margin="0,0,0,4" />
+                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="1" ClipToBounds="True">
+                    <Canvas x:Name="Timeline" Height="26" MouseLeftButtonDown="OnTimelineClick"
+                            SizeChanged="OnTimelineSizeChanged" Cursor="Hand" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                    <TextBlock Text="00" Style="{DynamicResource Caption}" />
+                    <TextBlock Text="06" Style="{DynamicResource Caption}" Margin="86,0,0,0" />
+                    <TextBlock Text="12" Style="{DynamicResource Caption}" Margin="92,0,0,0" />
+                    <TextBlock Text="18" Style="{DynamicResource Caption}" Margin="92,0,0,0" />
+                    <TextBlock Text="24" Style="{DynamicResource Caption}" Margin="86,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- player -->
+            <Border Grid.Row="2" Height="240" Background="#000000" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="4" ClipToBounds="True" Margin="0,0,0,12">
+                <Grid>
+                    <vlc:VideoView x:Name="VideoView" Background="Black" />
+                    <TextBlock x:Name="PlayerHint" Text="选择一个时间段开始回放" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Foreground="#808080" FontSize="14" />
+                </Grid>
+            </Border>
+
+            <!-- segment list -->
+            <DockPanel Grid.Row="3">
+                <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="PlayPauseButton" Grid.Column="0" Content="⏯ 播放/暂停" MinWidth="110"
+                            Click="OnPlayPause" IsEnabled="False" />
+                    <Slider x:Name="SeekSlider" Grid.Column="1" Margin="12,0" Minimum="0" Maximum="1000"
+                            IsMoveToPointEnabled="True" Thumb.DragStarted="OnSeekDragStarted"
+                            Thumb.DragCompleted="OnSeekDragCompleted" IsEnabled="False" />
+                    <TextBlock x:Name="TimeLabel" Grid.Column="2" Style="{DynamicResource MonoValue}"
+                               VerticalAlignment="Center" MinWidth="110" TextAlignment="Center" />
+                    <ComboBox x:Name="AudioTrackBox" Grid.Column="3" Margin="8,0" Width="110"
+                              SelectionChanged="OnAudioTrackChanged" />
+                    <Button x:Name="OpenFileButton" Grid.Column="4" Content="打开位置" Click="OnOpenFile"
+                            IsEnabled="False" />
+                </Grid>
+                <ListBox x:Name="SegmentList" SelectionChanged="OnSegmentSelected"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,4,8,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="96" Height="54" Background="#15161A" CornerRadius="3"
+                                        ClipToBounds="True">
+                                    <Image Source="{Binding Thumb}" Stretch="Uniform" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding TimeRange}" Style="{DynamicResource MonoValue}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Entry.File}" Style="{DynamicResource Caption}"
+                                                   Margin="12,0,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock Text="{Binding DurationText}" Style="{DynamicResource Caption}" />
+                                        <TextBlock Text="{Binding MonitorsText}" Style="{DynamicResource Caption}"
+                                                   Margin="12,0,0,0" />
+                                        <TextBlock Text="{Binding AudioText}" Style="{DynamicResource Caption}"
+                                                   Margin="12,0,0,0" />
+                                        <TextBlock Text="{Binding SizeText}" Style="{DynamicResource Caption}"
+                                                   Margin="12,0,0,0" />
+                                        <TextBlock Text="{Binding StateText}" Margin="12,0,0,0" FontSize="12"
+                                                   Foreground="{DynamicResource SecondaryBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
     </Grid>
 </Window>
