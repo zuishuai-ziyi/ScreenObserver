@@ -1,0 +1,62 @@
+<UserControl x:Class="ScreenObserver.App.UI.Pages.StatusPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="当前状态" />
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="16,12">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="StateDot" Width="10" Height="10" Fill="{StaticResource SecondaryBrush}"
+                                 VerticalAlignment="Center" />
+                        <TextBlock x:Name="StateText" Text="空闲" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}" Margin="10,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="StateDetail" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                               Text="—" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="今日统计" Margin="0,24,0,10" />
+            <UniformGrid Columns="2" Rows="2">
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="0,0,8,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="累计录制" />
+                        <TextBlock x:Name="RecordTimeText" Style="{StaticResource MonoValue}" FontSize="18"
+                                   Margin="0,4,0,0" Text="00:00:00" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="8,0,0,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="已完成段数" />
+                        <TextBlock x:Name="SegmentsText" Style="{StaticResource MonoValue}" FontSize="18"
+                                   Margin="0,4,0,0" Text="0" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="当日占用" />
+                        <TextBlock x:Name="DiskUsageText" Style="{StaticResource MonoValue}" FontSize="18"
+                                   Margin="0,4,0,0" Text="—" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="最近上传" />
+                        <TextBlock x:Name="UploadText" Style="{StaticResource MonoValue}" FontSize="18"
+                                   Margin="0,4,0,0" Text="—" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="活动日程（未来 8 天）" Margin="0,24,0,10" />
+            <ListBox x:Name="UpcomingList" Height="160" MaxWidth="620" HorizontalAlignment="Stretch" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

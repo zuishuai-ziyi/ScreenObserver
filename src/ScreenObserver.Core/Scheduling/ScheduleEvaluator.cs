@@ -186,6 +186,29 @@ public static class ScheduleEvaluator
         return rule.Dates.Count > 0 && RuleAppliesToDate(rule, DateOnly.FromDateTime(now));
     }
 
+    /// <summary>
+    /// Human-readable windows active on a given date (for the status page).
+    /// Cross-midnight windows show with the next-day tail as "HH:mm–HH:mm+1".
+    /// </summary>
+    public static List<string> ActiveWindowsOn(ScheduleConfig schedule, DateTime day)
+    {
+        var result = new List<string>();
+        var date = DateOnly.FromDateTime(day);
+        if (IsExceptionDate(schedule.Exceptions, date)) return result;
+        foreach (var rule in schedule.Rules)
+        {
+            if (!rule.Enabled) continue;
+            if (!RuleAppliesToDate(rule, date)) continue;
+            foreach (var w in rule.Windows)
+            {
+                if (TryParseTime(w.From, out var from) && TryParseTime(w.To, out var to))
+                    result.Add(from.ToString("HH:mm", CultureInfo.InvariantCulture) + "–" +
+                               to.ToString("HH:mm", CultureInfo.InvariantCulture));
+            }
+        }
+        return result;
+    }
+
     private static List<string> NormalizeMonitors(List<string> monitors)
     {
         var result = new List<string>();

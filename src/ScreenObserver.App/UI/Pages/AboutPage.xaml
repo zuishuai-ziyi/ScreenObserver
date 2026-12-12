@@ -1,0 +1,48 @@
+<UserControl x:Class="ScreenObserver.App.UI.Pages.AboutPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="关于" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="设备 ID" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="120" />
+                <TextBlock x:Name="DeviceIdText" Style="{StaticResource MonoValue}" Text="—" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="版本" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="120" />
+                <TextBlock x:Name="VersionText" Style="{StaticResource MonoValue}" Text="—" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="数据目录" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="120" />
+                <TextBlock x:Name="DataDirText" Style="{StaticResource MonoValue}" Text="—"
+                           TextTrimming="CharacterEllipsis" MaxWidth="440" ToolTip="点击按钮打开" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="日志目录" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="120" />
+                <TextBlock x:Name="LogsDirText" Style="{StaticResource MonoValue}" Text="—"
+                           TextTrimming="CharacterEllipsis" MaxWidth="440" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,8">
+                <Button Content="打开数据目录" Click="OnOpenDataDir" Margin="0,0,8,0" />
+                <Button Content="打开日志目录" Click="OnOpenLogsDir" Margin="0,0,8,0" />
+                <Button x:Name="RetryUploadButton" Content="重试上传队列" Click="OnRetryUpload" />
+            </StackPanel>
+            <TextBlock x:Name="RetryResultText" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="合规提示" Margin="0,24,0,10" />
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="560"
+                       Text="本软件用于设备所有者授权下的屏幕活动记录与审查。部署前请确认当地法律法规与相关方的知情同意要求。更多信息见 docs/compliance.md。" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="上传队列" Margin="0,24,0,10" />
+            <ListBox x:Name="QueueList" Height="160">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" Style="{StaticResource MonoValue}" FontSize="12"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

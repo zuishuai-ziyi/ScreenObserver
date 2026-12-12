@@ -1,0 +1,38 @@
+<UserControl x:Class="ScreenObserver.App.UI.Pages.StoragePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="磁盘水位" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="数据配额" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="140" />
+                <TextBox x:Name="QuotaBox" Width="100" TextChanged="OnFieldChanged" />
+                <TextBlock Text="GB（当日与历史录制数据总量上限）" Style="{StaticResource Caption}"
+                           VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="最小剩余空间" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="140" />
+                <TextBox x:Name="MinFreeBox" Width="100" TextChanged="OnFieldChanged" />
+                <TextBlock Text="GB（低于此值暂停录制并提示）" Style="{StaticResource Caption}"
+                           VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="剩余百分比" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="140" />
+                <TextBox x:Name="MinFreePercentBox" Width="60" TextChanged="OnFieldChanged" />
+                <TextBlock Text="%" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="StorageErrorText" Text="" FontSize="12" Foreground="{StaticResource ErrorBrush}" Margin="0,0,0,8" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="当前占用" Margin="0,16,0,10" />
+            <TextBlock x:Name="DataUsageText" Style="{StaticResource MonoValue}" FontSize="15" Text="—" Margin="0,0,0,4" />
+            <TextBlock x:Name="DriveFreeText" Style="{StaticResource Caption}" Text="—" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="手动清理" Margin="0,24,0,10" />
+            <TextBlock Style="{StaticResource Caption}"
+                       Text="清理会删除本地已完成上传（或跳过上传）的旧录制段；最近 3 天的数据不会被清理。"
+                       Margin="0,0,0,8" TextWrapping="Wrap" MaxWidth="560" />
+            <Button x:Name="CleanButton" Content="清理旧数据" Click="OnClean" />
+            <TextBlock x:Name="CleanResultText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

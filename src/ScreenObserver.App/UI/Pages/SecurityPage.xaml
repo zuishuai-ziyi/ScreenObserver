@@ -1,0 +1,43 @@
+<UserControl x:Class="ScreenObserver.App.UI.Pages.SecurityPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="主密码" />
+            <TextBlock Style="{StaticResource Caption}"
+                       Text="主密码保护设置窗口（PBKDF2-SHA256，600,000 次迭代）。留空直接保存可清除密码保护。"
+                       Margin="0,0,0,12" TextWrapping="Wrap" MaxWidth="560" />
+
+            <TextBlock Text="当前密码" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+            <PasswordBox x:Name="CurrentBox" Width="280" HorizontalAlignment="Left" Margin="0,0,0,10" />
+
+            <TextBlock Text="新密码" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+            <PasswordBox x:Name="NewBox" Width="280" HorizontalAlignment="Left" Margin="0,0,0,10" />
+
+            <TextBlock Text="重复新密码" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+            <PasswordBox x:Name="RepeatBox" Width="280" HorizontalAlignment="Left" Margin="0,0,0,10" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                <Button x:Name="ChangeButton" Content="修改密码" Style="{StaticResource PrimaryButton}" Click="OnChangePassword" />
+            </StackPanel>
+            <TextBlock x:Name="ChangeResultText" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                       TextWrapping="Wrap" MaxWidth="560" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="热键" Margin="0,24,0,10" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="设置窗口" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="100" />
+                <TextBox x:Name="SettingsHotkeyBox" Width="220" IsReadOnly="True" Cursor="Hand"
+                         PreviewKeyDown="OnSettingsHotkeyKeyDown" MouseDoubleClick="OnHotkeyReset" />
+                <Button x:Name="SettingsHotkeyReset" Content="重置" Margin="8,0,0,0" Click="OnHotkeyReset" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="手动启停" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="100" />
+                <TextBox x:Name="ToggleHotkeyBox" Width="220" IsReadOnly="True" Cursor="Hand"
+                         PreviewKeyDown="OnToggleHotkeyKeyDown" MouseDoubleClick="OnHotkeyReset" />
+                <Button x:Name="ToggleHotkeyReset" Content="重置" Margin="8,0,0,0" Click="OnHotkeyReset" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Caption}" Text="点击输入框后按下组合键（需至少一个修饰键 + 字母/数字/F键）。双击恢复默认。"
+                       Opacity="0.8" Margin="0,0,0,0" TextWrapping="Wrap" MaxWidth="560" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

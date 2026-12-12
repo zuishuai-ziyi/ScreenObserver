@@ -57,6 +57,17 @@ public sealed class DailyManifest
     public IReadOnlyList<SessionEntry> Sessions => _sessions;
     public IReadOnlyList<SegmentEntry> Segments => _segments;
 
+    /// <summary>Remove a segment row (disk governor prune) and persist.</summary>
+    public bool RemoveSegment(SegmentEntry entry)
+    {
+        lock (_lock)
+        {
+            var removed = _segments.Remove(entry);
+            if (removed) Write();
+            return removed;
+        }
+    }
+
     private List<SessionEntry> _sessions = [];
     private List<SegmentEntry> _segments = [];
 
@@ -66,6 +77,14 @@ public sealed class DailyManifest
     {
         _manifestPath = System.IO.Path.Combine(dayDirectory, FileName);
         Reload();
+    }
+
+    /// <summary>Read-only accessor: null when the day has no manifest yet.</summary>
+    public static DailyManifest? OpenRead(string dayDirectory)
+    {
+        if (!File.Exists(System.IO.Path.Combine(dayDirectory, FileName))) return null;
+        var manifest = new DailyManifest(dayDirectory);
+        return string.IsNullOrEmpty(manifest.DeviceId) ? null : manifest;
     }
 
     public bool Reload()
@@ -136,7 +155,7 @@ public sealed class DailyManifest
         }
     }
 
-    private void Write()
+    internal void Write()
     {
         DirectoryCreate();
         var payload = new

@@ -1,0 +1,20 @@
+<Window x:Class="ScreenObserver.App.UI.Pages.ExceptionDayDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="例外日"
+        Width="420" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" WindowStyle="ToolWindow" ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{StaticResource BgBrush}"
+        FontFamily="{StaticResource UiFont}">
+    <StackPanel Margin="20">
+        <TextBlock Text="日期（每行 yyyy-MM-dd 或 a..b）" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+        <TextBox x:Name="DatesBox" Height="96" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+        <TextBlock Text="备注（可选）" Style="{StaticResource Caption}" Margin="0,12,0,4" />
+        <TextBox x:Name="NoteBox" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="取消" MinWidth="72" Margin="0,0,8,0" IsCancel="True" Click="OnCancel" />
+            <Button Content="确定" MinWidth="72" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="OnOk" />
+        </StackPanel>
+    </StackPanel>
+</Window>

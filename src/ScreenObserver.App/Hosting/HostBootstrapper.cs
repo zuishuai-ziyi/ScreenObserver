@@ -73,6 +73,14 @@ internal sealed class HostBootstrapper : IDisposable
         _session.Alarm += OnAlarm;
         _session.Start();
 
+        HostContext.Bind(new HostContext
+        {
+            Paths = _paths,
+            Config = _config,
+            Device = _device,
+            Session = _session,
+        });
+
         // -- interaction surface --
         _hotkeys = new HotkeyListener();
         _hotkeys.SettingsPressed += OnSettingsRequested;
@@ -104,10 +112,37 @@ internal sealed class HostBootstrapper : IDisposable
 
     private void OnSettingsRequested()
     {
-        // Settings window arrives with the password gate (M2/M4, PLN-001 2.4).
-        RunOnUiThread(() => EndBubble.Show("设置界面将在密码门禁模块启用后可用", 4, BubbleTone.Warning));
-        Log.Info("settings hotkey pressed (UI pending)");
+        RunOnUiThread(() =>
+        {
+            try
+            {
+                if (_disposed) return;
+
+                if (_settingsWindow is { IsLoaded: true })
+                {
+                    _settingsWindow.Activate();
+                    return;
+                }
+
+                // PLN-001 2.4: password gate before the settings window
+                if (!PasswordGateWindow.RequestAccess(null, _config))
+                {
+                    Log.Info("settings gate denied");
+                    return;
+                }
+
+                _settingsWindow = new SettingsWindow(HostContext.Current!);
+                _settingsWindow.Show();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("settings window failed: " + ex);
+            }
+        });
+        Log.Info("settings hotkey pressed");
     }
+
+    private SettingsWindow? _settingsWindow;
 
     private void OnTogglePressed()
     {
@@ -174,6 +209,15 @@ internal sealed class HostBootstrapper : IDisposable
         Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _configSubscription?.Dispose();
+
+        try
+        {
+            _settingsWindow?.Close();
+        }
+        catch { /* closing during shutdown is best-effort */ }
+        _settingsWindow = null;
+
+        HostContext.Unbind(HostContext.Current!);
 
         try
         {
