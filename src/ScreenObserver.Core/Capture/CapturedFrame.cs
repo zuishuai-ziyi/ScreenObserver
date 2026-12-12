@@ -30,7 +30,7 @@ public sealed class CapturedFrame
 
     private int _rentedLength; // >0 while outstanding; guards double return
 
-    internal static CapturedFrame Rent(int width, int height, long timestampQpc)
+    public static CapturedFrame Rent(int width, int height, long timestampQpc)
     {
         var length = width * height * 4;
         var buffer = ArrayPool<byte>.Shared.Rent(length);

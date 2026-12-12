@@ -23,6 +23,8 @@ public sealed class SegmentEncoder : IDisposable
     public IReadOnlyList<AudioSourceFormat> Audio { get; }
     public string Quality { get; }
     public string VideoEncoder { get; }
+    /// <summary>Path of the encoder executable used by this segment (probe/ffmpeg tools live beside it).</summary>
+    public string EncoderPath => _encoderPath;
 
     private readonly string _encoderPath;
     private readonly string _videoEncoder;
@@ -253,7 +255,10 @@ public sealed class SegmentEncoder : IDisposable
     {
         try
         {
-            while (!process.StandardError.EndOfStream)
+            // NOTE: EndOfStream is a *synchronous* blocking read - it would deadlock the
+            // caller here (ffmpeg stays silent with -loglevel warning until it has data).
+            // ReadLineAsync returns null at end of stream instead.
+            while (true)
             {
                 var line = await process.StandardError.ReadLineAsync();
                 if (line == null) break;

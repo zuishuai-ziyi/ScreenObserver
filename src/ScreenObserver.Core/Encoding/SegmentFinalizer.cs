@@ -27,6 +27,13 @@ public sealed class SegmentFinalizer
         _paths = paths;
         _sink = sink;
     }
+    /// <summary>Resolve the tool executable: configured path first, then beside the segment's own encoder binary.</summary>
+    private static string ResolveTool(string configuredPath, string encoderPath, string toolFileName)
+    {
+        if (File.Exists(configuredPath)) return configuredPath;
+        var beside = Path.Combine(Path.GetDirectoryName(encoderPath) ?? ".", toolFileName);
+        return File.Exists(beside) ? beside : configuredPath;
+    }
 
     /// <summary>Finish a closed segment. Never throws — failures downgrade the manifest entry.</summary>
     public async Task<SegmentEntry?> FinalizeAsync(
@@ -44,7 +51,9 @@ public sealed class SegmentFinalizer
         var dayDir = Path.GetDirectoryName(finalPath)!;
         var fileName = Path.GetFileName(finalPath);
 
-        var duration = await ValidateDurationAsync(partPath);
+        var probePath = ResolveTool(_paths.ProbePath, encoder.EncoderPath, "nxprobe.exe");
+        var toolEncoderPath = ResolveTool(_paths.EncoderPath, encoder.EncoderPath, "nxenc.exe");
+        var duration = await ValidateDurationAsync(partPath, probePath);
 
         long bytes = 0;
         string sha = "";
@@ -65,7 +74,7 @@ public sealed class SegmentFinalizer
                 }
                 bytes = new FileInfo(finalPath).Length;
                 sha = await ComputeShaAsync(finalPath);
-                thumb = ExtractThumbnail(finalPath, duration);
+                thumb = ExtractThumbnail(finalPath, duration, toolEncoderPath);
             }
         }
         catch (Exception ex)
@@ -125,12 +134,15 @@ public sealed class SegmentFinalizer
     }
 
     /// <summary>Validate via nxprobe (renamed ffprobe): duration > 0.0.</summary>
-    public async Task<double> ValidateDurationAsync(string mediaPath)
+    public async Task<double> ValidateDurationAsync(string mediaPath, string? probePath = null)
+    {
+        return await ValidateDurationWithAsync(mediaPath, probePath ?? _paths.ProbePath);
+    }
+    private static async Task<double> ValidateDurationWithAsync(string mediaPath, string probePath)
     {
         try
         {
             if (!File.Exists(mediaPath)) return 0;
-            var probePath = _paths.ProbePath;
             if (!File.Exists(probePath)) return -1; // unknown, allow
             var psi = new ProcessStartInfo
             {
@@ -189,17 +201,17 @@ public sealed class SegmentFinalizer
         }
     }
 
-    private string? ExtractThumbnail(string mediaPath, double durationSeconds)
+    private static string? ExtractThumbnail(string mediaPath, double durationSeconds, string encoderToolPath)
     {
         try
         {
-            if (durationSeconds <= 0 || !File.Exists(_paths.EncoderPath)) return null;
+            if (durationSeconds <= 0 || !File.Exists(encoderToolPath)) return null;
             var thumbPath = Path.ChangeExtension(mediaPath, ".jpg");
             var mid = Math.Max(0, durationSeconds / 2).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
             var psi = new ProcessStartInfo
             {
-                FileName = _paths.EncoderPath,
+                FileName = encoderToolPath,
                 UseShellExecute = false,
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,

@@ -23,12 +23,12 @@ jobs:
       - name: Build
         run: dotnet build ScreenObserver.slnx -c Release --no-restore
 
-      - name: Test
-        run: dotnet test ScreenObserver.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"
-
       - name: Fetch FFmpeg (LGPL)
         shell: pwsh
         run: tools/fetch-ffmpeg.ps1
+
+      - name: Test
+        run: dotnet test ScreenObserver.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"
 
       - name: Publish (self-contained, single dir)
         shell: pwsh
