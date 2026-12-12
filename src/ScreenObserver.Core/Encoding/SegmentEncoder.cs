@@ -46,9 +46,15 @@ public sealed class SegmentEncoder : IDisposable
     public long DroppedVideoFrames => _videoChannels.Sum(c => c.Dropped);
     public long DroppedAudioChunks => _audioChannels.Sum(c => c.Dropped);
     public long WrittenVideoFrames => _videoChannels.Sum(c => c.Written);
+    /// <summary>Milliseconds of silence synthesized for dry audio inputs (WASAPI loopback emits nothing while silent).</summary>
+    public long AudioSilenceFilledMs => _audioChannels.Sum(c => Volatile.Read(ref c.SilenceFilled)) * FillSilenceMs;
 
     /// <summary>Raised when the encoder process died unexpectedly (before Finish was called).</summary>
     public event Action<SegmentEncoder, string>? FailedEvent;
+
+    // dry-audio silence fill (see RunWriterAsync)
+    private const int DryFillAfterMs = 250;
+    private const int FillSilenceMs = 100;
 
     public SegmentEncoder(
         string outputPath,
@@ -117,7 +123,11 @@ public sealed class SegmentEncoder : IDisposable
 
         var writers = new List<Task>();
         foreach (var ch in _videoChannels) writers.Add(RunWriterAsync(ch, _cts.Token));
-        foreach (var ch in _audioChannels) writers.Add(RunWriterAsync(ch, _cts.Token));
+        for (var j = 0; j < _audioChannels.Count; j++)
+        {
+            var fmt = j < Audio.Count ? Audio[j] : null;
+            writers.Add(RunWriterAsync(_audioChannels[j], _cts.Token, fmt));
+        }
         _writerTasks = writers;
     }
 
@@ -137,7 +147,9 @@ public sealed class SegmentEncoder : IDisposable
         if (!_finishing)
         {
             _failed = true;
-            FailedEvent?.Invoke(this, "encoder exited early, code=" + _exitCode);
+            var reason = "encoder exited early, code=" + _exitCode;
+            Log.Warn(reason);
+            FailedEvent?.Invoke(this, reason);
             _cts?.Cancel(); // unblock writers
         }
     }
@@ -212,11 +224,24 @@ public sealed class SegmentEncoder : IDisposable
         }
 
         _cts?.Cancel();
+        var fill = _audioChannels
+            .Where(c => Volatile.Read(ref c.SilenceFilled) > 0)
+            .Select(c => $"{c.Name}={Volatile.Read(ref c.SilenceFilled) * FillSilenceMs}ms")
+            .ToArray();
+        if (fill.Length > 0) Log.Info("audio silence fill: " + string.Join(", ", fill));
         return _exitCode != long.MinValue && _exitCode == 0;
     }
 
-    private async Task RunWriterAsync(PipeChannel channel, CancellationToken ct)
+    private async Task RunWriterAsync(PipeChannel channel, CancellationToken ct, AudioSourceFormat? audio = null)
     {
+        // Silence fill: WASAPI loopback emits nothing while the system plays no sound, and a
+        // dry s16le input stalls ffmpeg's interleaving forever (zero-byte segment files).
+        // When an audio source goes quiet we feed 100ms of silence per 100ms of wall time so
+        // the encoder keeps making progress; real data resumes seamlessly (s16le is untimestamped).
+        var silence = audio == null
+            ? null
+            : new byte[Math.Max(2, (int)Math.Round(audio.SampleRate * audio.Channels * 2 * FillSilenceMs / 1000.0))];
+        var lastFillUtc = DateTime.MinValue;
         try
         {
             await channel.Server.WaitForConnectionAsync(ct);
@@ -230,6 +255,19 @@ public sealed class SegmentEncoder : IDisposable
                     continue;
                 }
                 if (_finishing) break;
+                if (silence != null)
+                {
+                    var now = DateTime.UtcNow;
+                    var lastData = new DateTime(Volatile.Read(ref channel.LastDataUtcTicks), DateTimeKind.Utc);
+                    if ((now - lastData).TotalMilliseconds >= DryFillAfterMs
+                        && (now - lastFillUtc).TotalMilliseconds >= FillSilenceMs)
+                    {
+                        await channel.Server.WriteAsync(silence, ct);
+                        lastFillUtc = now;
+                        Interlocked.Increment(ref channel.SilenceFilled);
+                        continue;
+                    }
+                }
                 channel.Signal.Wait(50, ct);
             }
         }
@@ -264,7 +302,7 @@ public sealed class SegmentEncoder : IDisposable
                 if (line == null) break;
                 if (line.Length > 0)
                 {
-                    Log.Debug("nxenc: " + line);
+                    Log.Info("nxenc: " + line);
                 }
             }
         }
@@ -296,17 +334,21 @@ public sealed class SegmentEncoder : IDisposable
         public readonly int Limit;
         public long Written;
         public long Dropped;
+        public long LastDataUtcTicks; // written by Enqueue, read by the writer thread
+        public long SilenceFilled;    // count of silence chunks written (dry-input fill)
 
         public PipeChannel(string name, NamedPipeServerStream server, int limit)
         {
             Name = name;
             Server = server;
             Limit = limit;
+            LastDataUtcTicks = DateTime.UtcNow.Ticks;
         }
 
         public void Enqueue(OwnedBuffer buffer)
         {
             Queue.Enqueue(buffer);
+            Volatile.Write(ref LastDataUtcTicks, DateTime.UtcNow.Ticks);
             Signal.Release();
             while (Queue.Count > Limit && Queue.TryDequeue(out var dropped))
             {

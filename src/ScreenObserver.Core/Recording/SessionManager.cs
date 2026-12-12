@@ -42,11 +42,19 @@ public sealed class SessionManager : IDisposable
 
     private ActiveSession? _session;
     private SegmentEncoder? _encoder;
+    private long _framesDelivered;
+    private DateTime _lastPipelineLogUtc = DateTime.MinValue;
+    private long _audioBytesDelivered;
+    private long _lastReportedFrames = -1;
     private DateTime _segmentStartLocal;
     private ScheduleEvaluator.ManualState _manual = ScheduleEvaluator.ManualState.None;
     private bool _manualStopRequested;      // hotkey stop → endedBy=manualStop + bubble
     private bool _degradeRequested;         // provider/audio failure → silent restart
     private volatile bool _diskPauseRequested; // DiskGovernor watermark → pause recording
+    // crash memory: backends that failed earlier this run are skipped on restart
+    // until every usable backend has failed, then the cycle starts over.
+    private readonly object _backendMemoryLock = new();
+    private readonly HashSet<string> _failedBackends = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly List<IScreenCaptureProvider> _providers = new();
     private readonly List<Task> _pendingFinalizers = new();
@@ -233,6 +241,17 @@ public sealed class SessionManager : IDisposable
 
             case SessionState.Recording:
             case SessionState.Rotating:
+                var frames = Interlocked.Read(ref _framesDelivered);
+                if (frames != _lastReportedFrames)
+                {
+                    _lastReportedFrames = frames;
+                    var nowUtc = DateTime.UtcNow;
+                    if ((nowUtc - _lastPipelineLogUtc).TotalSeconds >= 5)
+                    {
+                        _lastPipelineLogUtc = nowUtc;
+                        Log.Info($"pipeline: frames={frames} audioBytes={Interlocked.Read(ref _audioBytesDelivered)} state={State}");
+                    }
+                }
                 TickRecording(plan, config);
                 break;
 
@@ -283,10 +302,17 @@ public sealed class SessionManager : IDisposable
         }
 
         // backend or audio failure mid-session → silent restart without the dead source
+        // encoder process died mid-segment: close the dead segment and restart fresh
+        if (_encoder != null && _encoder.Failed)
+        {
+            RestartSessionSilently(plan, config, "encoderFailure");
+            return;
+        }
+
         if (_degradeRequested)
         {
             _degradeRequested = false;
-            RestartSessionSilently(plan, config);
+            RestartSessionSilently(plan, config, "degrade");
             return;
         }
 
@@ -387,15 +413,30 @@ public sealed class SessionManager : IDisposable
     private void OpenProviders(IReadOnlyList<DisplayInfo> displays, AppConfig config)
     {
         _providers.Clear();
+        var order = CaptureSelector.BackendOrder(config.Capture.Backend).ToList();
+        var usable = order.Where(CaptureSelector.IsBackendAvailable).ToList();
+        lock (_backendMemoryLock)
+        {
+            if (usable.Count > 0 && usable.All(b => _failedBackends.Contains(b)))
+            {
+                // full cycle exhausted — start over and retry the preferred backend
+                _failedBackends.Clear();
+                Log.Info("all capture backends failed once this run; retrying preferred backend");
+            }
+        }
         foreach (var display in displays)
         {
-            foreach (var backend in CaptureSelector.BackendOrder(config.Capture.Backend))
+            foreach (var backend in order)
             {
                 if (!CaptureSelector.IsBackendAvailable(backend)) continue;
+                lock (_backendMemoryLock)
+                {
+                    if (_failedBackends.Contains(backend)) continue; // crashed earlier this run
+                }
                 try
                 {
                     var provider = CaptureSelector.Create(backend, display, config.Capture.Fps);
-                    provider.BackendFailure += OnProviderFailure;
+                    provider.BackendFailure += reason => OnProviderFailure(backend, reason);
                     provider.Start(frame => OnVideoFrame(provider, frame), _cts!.Token);
                     _providers.Add(provider);
                     break;
@@ -403,6 +444,7 @@ public sealed class SessionManager : IDisposable
                 catch (Exception ex)
                 {
                     Log.Warn($"backend {backend} failed for {display.Key}: {ex.Message}");
+                    RememberBackendFailure(backend);
                 }
             }
         }
@@ -436,8 +478,18 @@ public sealed class SessionManager : IDisposable
         _encoder = new SegmentEncoder(outputPath, segmentIndex, videos, audios, config.Capture.Quality,
             _paths.EncoderPath, encoderInfo.VideoEncoder, RuntimeIdentity.Current, session.Seq,
             config.Capture.MaxWidth);
+        _encoder.FailedEvent += OnEncoderFailed;
         _encoder.Start();
         _segmentStartLocal = DateTime.Now;
+    }
+
+    /// <summary>Encoder process died mid-segment: react instead of recording silently into nothing.</summary>
+    private void OnEncoderFailed(SegmentEncoder encoder, string reason)
+    {
+        Log.Error("encoder failed: " + reason);
+        Alarm?.Invoke("encoder-failed");
+        // trigger a clean close of the current segment; the scheduler loop will decide whether to start a new one
+        _wake.Set();
     }
 
     private static string Sanitize(string key)
@@ -470,6 +522,7 @@ public sealed class SessionManager : IDisposable
             frame.Return();
             return;
         }
+        Interlocked.Increment(ref _framesDelivered);
         encoder.WriteVideoFrame(index, frame);
     }
 
@@ -481,6 +534,7 @@ public sealed class SessionManager : IDisposable
         var session = _session;
         var encoder = _encoder;
         if (session == null || encoder == null) return;
+        Interlocked.Add(ref _audioBytesDelivered, chunk.Length);
         if (logicalSystem)
         {
             if (!session.SystemAudio) return;
@@ -493,11 +547,17 @@ public sealed class SessionManager : IDisposable
         }
     }
 
-    private void OnProviderFailure(string reason)
+    private void OnProviderFailure(string backend, string reason)
     {
         Log.Warn("capture backend failure: " + reason);
+        RememberBackendFailure(backend);
         _degradeRequested = true;
         _wake.Set();
+    }
+
+    private void RememberBackendFailure(string backend)
+    {
+        lock (_backendMemoryLock) _failedBackends.Add(backend);
     }
 
     // ---- transitions --------------------------------------------------------
@@ -515,10 +575,10 @@ public sealed class SessionManager : IDisposable
         return (plan.SystemAudio ?? false) != session.SystemAudio || (plan.MicAudio ?? false) != session.MicAudio;
     }
 
-    private void RestartSessionSilently(ActivePlan plan, AppConfig config)
+    private void RestartSessionSilently(ActivePlan plan, AppConfig config, string endedBy = "configChange")
     {
         Log.Info("restarting session for new capture plan (silent)");
-        var close = CloseSessionAsync("configChange", showBubble: false, quick: false);
+        var close = CloseSessionAsync(endedBy, showBubble: false, quick: false);
         try { close.Wait(4000); } catch { }
         StartSession(plan, config);
     }

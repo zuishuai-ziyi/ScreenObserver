@@ -16,6 +16,17 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // non-UI-thread crashes are otherwise silent (WER only); keep a paper trail
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            try
+            {
+                System.IO.File.AppendAllText(
+                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "screenobserver-crash.log"),
+                    $"{DateTimeOffset.Now:O} unhandled: {e.ExceptionObject}\n");
+            }
+            catch { /* best-effort */ }
+        };
 
         _host = new HostBootstrapper(this);
         try

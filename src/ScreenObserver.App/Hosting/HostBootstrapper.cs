@@ -297,7 +297,7 @@ internal sealed class HostBootstrapper : IDisposable
 
         try
         {
-            _session.Dispose();
+            _session?.Dispose();
         }
         catch (Exception ex)
         {
@@ -315,7 +315,7 @@ internal sealed class HostBootstrapper : IDisposable
         _uploadAgent = null;
         _queueDb = null;
 
-        _hotkeys.Dispose();
+        _hotkeys?.Dispose();
 
         if (_instanceMutex != null)
         {

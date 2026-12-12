@@ -124,6 +124,120 @@ public class NxencPipelineTests : IDisposable
         Assert.Equal("testdevice", manifest.DeviceId);
     }
 
+    /// <summary>
+    /// Regression (2026-12-12 field bug): WASAPI loopback emits no packets while the system plays
+    /// no sound; a dry s16le input stalled ffmpeg's interleaving - the segment stayed 0 bytes and
+    /// the video pipe backed up (frames dropped). The encoder now synthesizes silence for dry
+    /// audio inputs, so the segment must progress and nothing may be dropped.
+    /// </summary>
+    [Fact]
+    public async Task DrySystemAudio_SilenceFill_KeepsSegmentProgressing()
+    {
+        var encoderPath = FindEncoder();
+        if (encoderPath is null)
+        {
+            _output.WriteLine("nxenc.exe not found - dry-audio test skipped.");
+            return;
+        }
+        var probe = EncoderProbe.Get(encoderPath);
+        Assert.True(probe.Available, $"nxenc should run: {probe.VersionLine}");
+        var paths = AppPaths.ForRoot(_root);
+        paths.EnsureDirectories();
+        var dayDir = paths.DayDir(DateOnly.FromDateTime(DateTime.Now));
+        Directory.CreateDirectory(dayDir);
+        var outPath = Path.Combine(dayDir, "130000_0001_DISPLAY1.part.mp4");
+        const int width = 320, height = 240, fps = 10;
+        const int seconds = 5;
+        var videos = new[] { new VideoSourceFormat(width, height, fps) };
+        var audios = new[] { new AudioSourceFormat(48000, 2), new AudioSourceFormat(48000, 1) };
+        using var encoder = new SegmentEncoder(
+            outPath, segmentIndex: 1, videos, audios,
+            quality: "balanced", encoderPath, probe.VideoEncoder,
+            identity: "SoTest", sessionSeq: 2);
+        encoder.Start();
+        // feed video + mic (stream 1); system audio (stream 0) gets NOTHING - the dry input
+        for (var i = 0; i < seconds * fps; i++)
+        {
+            var frame = CapturedFrame.Rent(width, height, Qpc.Now());
+            FillGradient(frame.Pixels, width, height, i);
+            encoder.WriteVideoFrame(0, frame);
+            encoder.WriteAudio(1, Silence(48000, 1, 0.1));
+            await Task.Delay(100);
+        }
+        var exitOk = await encoder.FinishAsync(5000);
+        Assert.True(exitOk, $"nxenc should exit cleanly (exit code {encoder.ExitCode})");
+        Assert.Equal(0, encoder.DroppedVideoFrames); // a stall backs the pipe up and drops frames
+        Assert.Equal(seconds * fps, encoder.WrittenVideoFrames);
+        Assert.True(encoder.AudioSilenceFilledMs >= (seconds - 1) * 1000,
+            $"silence fill should cover the dry seconds, got {encoder.AudioSilenceFilledMs}ms");
+        var finalizer = new SegmentFinalizer(paths, new CapturingSink());
+        var entry = await finalizer.FinalizeAsync(
+            encoder,
+            monitors: [new MonitorSummary("\\\\.\\DISPLAY1", width, height)],
+            audio: new AudioDetail(System: true, Mic: true, DroppedMs: 0),
+            fps: fps,
+            startIso: DateTime.Now.AddSeconds(-seconds).ToString("o"),
+            endIso: DateTime.Now.ToString("o"),
+            deviceId: "testdevice",
+            tz: "+08:00");
+        Assert.NotNull(entry);
+        Assert.True(entry!.DurationSec >= seconds - 1.5,
+            $"segment duration should track wall time ({seconds}s), got {entry.DurationSec}s");
+    }
+
+    /// <summary>
+    /// A segment where no video frame ever reached the encoder (instant idle-pause / capture never
+    /// started) must be discarded instead of finalized and queued for upload as a video-less stub.
+    /// </summary>
+    [Fact]
+    public async Task EmptySegment_IsDiscarded_NotQueued()
+    {
+        var encoderPath = FindEncoder();
+        if (encoderPath is null)
+        {
+            _output.WriteLine("nxenc.exe not found - empty-segment test skipped.");
+            return;
+        }
+        var probe = EncoderProbe.Get(encoderPath);
+        Assert.True(probe.Available, $"nxenc should run: {probe.VersionLine}");
+        var paths = AppPaths.ForRoot(_root);
+        paths.EnsureDirectories();
+        var dayDir = paths.DayDir(DateOnly.FromDateTime(DateTime.Now));
+        Directory.CreateDirectory(dayDir);
+        var outPath = Path.Combine(dayDir, "140000_0001_DISPLAY1.part.mp4");
+        var videos = new[] { new VideoSourceFormat(320, 240, 10) };
+        var audios = new[] { new AudioSourceFormat(48000, 2), new AudioSourceFormat(48000, 1) };
+        using var encoder = new SegmentEncoder(
+            outPath, segmentIndex: 1, videos, audios,
+            quality: "balanced", encoderPath, probe.VideoEncoder,
+            identity: "SoTest", sessionSeq: 3);
+        encoder.Start();
+        // audio only, never a video frame
+        for (var i = 0; i < 30; i++)
+        {
+            encoder.WriteAudio(0, Silence(48000, 2, 0.1));
+            encoder.WriteAudio(1, Silence(48000, 1, 0.1));
+            await Task.Delay(100);
+        }
+        await encoder.FinishAsync(5000);
+        Assert.True(File.Exists(outPath), "audio-only part file should exist before finalize");
+        Assert.Equal(0, encoder.WrittenVideoFrames);
+        var sink = new CapturingSink();
+        var finalizer = new SegmentFinalizer(paths, sink);
+        var entry = await finalizer.FinalizeAsync(
+            encoder,
+            monitors: [new MonitorSummary("\\\\.\\DISPLAY1", 320, 240)],
+            audio: new AudioDetail(System: true, Mic: true, DroppedMs: 0),
+            fps: 10,
+            startIso: DateTime.Now.AddMinutes(-1).ToString("o"),
+            endIso: DateTime.Now.ToString("o"),
+            deviceId: "testdevice",
+            tz: "+08:00");
+        Assert.Null(entry);
+        Assert.False(File.Exists(outPath), "empty segment file should be deleted");
+        Assert.Empty(sink.Captured);
+    }
+
     [Fact]
     public async Task ValidateDurationAsync_ReturnsPositiveForValidMedia()
     {

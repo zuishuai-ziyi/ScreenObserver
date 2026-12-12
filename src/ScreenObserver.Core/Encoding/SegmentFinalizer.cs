@@ -47,6 +47,15 @@ public sealed class SegmentFinalizer
         string tz)
     {
         var partPath = encoder.OutputPath;
+        // Segment with zero delivered video frames has nothing to review (instant idle-pause,
+        // capture that never started, encoder that died before the first frame). Discard instead
+        // of finalizing a audio-only stub and queueing it for upload.
+        if (encoder.WrittenVideoFrames == 0)
+        {
+            try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
+            Log.Info("empty segment discarded: " + Path.GetFileName(partPath));
+            return null;
+        }
         var finalPath = string.Concat(partPath.AsSpan(0, partPath.Length - ".part.mp4".Length), ".mp4");
         var dayDir = Path.GetDirectoryName(finalPath)!;
         var fileName = Path.GetFileName(finalPath);

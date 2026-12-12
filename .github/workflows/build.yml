@@ -38,17 +38,34 @@ jobs:
           dotnet publish src/Reviewer -c Release -r win-x64 --self-contained true -o $out\reviewer
           dotnet publish src/SoCtl -c Release -r win-x64 --self-contained true -o $out\soctl
           # layout the release package
+          # NOTE: robocopy /E, not Copy-Item — Copy-Item without -Recurse creates
+          # subdirectories but copies none of their contents (v1.0.0 shipped libvlc\
+          # with 0 files inside, so Reviewer could never load any video).
           $pkg = "artifacts\ScreenObserver-win-x64"
           New-Item -ItemType Directory -Force $pkg | Out-Null
-          Copy-Item $out\app\* $pkg -Force
-          Remove-Item $pkg\*.pdb -ErrorAction SilentlyContinue
+          robocopy $out\app $pkg /E /NFL /NDL /NJH /NJS /NP /XF *.pdb
+          if ($LASTEXITCODE -ge 8) { throw "robocopy app failed ($LASTEXITCODE)" }
+          $global:LASTEXITCODE = 0
           # Reviewer and soctl live in the same dir; merge outputs
-          Copy-Item $out\reviewer\* $pkg -Force -Exclude *.pdb
+          robocopy $out\reviewer $pkg /E /NFL /NDL /NJH /NJS /NP /XF *.pdb
+          if ($LASTEXITCODE -ge 8) { throw "robocopy reviewer failed ($LASTEXITCODE)" }
+          $global:LASTEXITCODE = 0
           Copy-Item $out\soctl\*.exe $pkg -Force
           Copy-Item tools\ffmpeg\nxenc.exe $pkg -Force
           Copy-Item tools\ffmpeg\nxprobe.exe $pkg -Force
           Copy-Item tools\ffmpeg\ffmpeg.lock.json $pkg -Force
-          Compress-Archive -Path $pkg -DestinationPath artifacts/ScreenObserver-win-x64.zip
+          $zip = "artifacts\ScreenObserver-win-x64.zip"
+          Compress-Archive -Path $pkg -DestinationPath $zip -Force
+          # guard against shipping a broken package again: LibVLC natives must be in the zip
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try
+          {
+            $natives = @($archive.Entries | Where-Object { $_.FullName -like "*/libvlc/win-x64/*.dll" })
+            if ($natives.Count -lt 3) { throw "zip has only $($natives.Count) libvlc natives — Reviewer playback would be broken" }
+            Write-Host "package verified: $($natives.Count) libvlc native dlls in zip"
+          }
+          finally { $archive.Dispose() }
 
       - name: Upload test results
         if: always()

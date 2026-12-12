@@ -28,6 +28,8 @@ public sealed class AudioCaptureEngine : IDisposable
     private readonly object _lock = new();
     private WasapiLoopbackCapture? _system;
     private WaveInEvent? _mic;
+    private bool _stopping;
+    private bool _disposed;
 
     /// <summary>Actual capture format of the running loopback stream (set once started).</summary>
     public AudioSourceFormat? SystemFormat { get; private set; }
@@ -39,6 +41,7 @@ public sealed class AudioCaptureEngine : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed) return false;
             if (_system != null) return true;
             try
             {
@@ -63,6 +66,7 @@ public sealed class AudioCaptureEngine : IDisposable
                 capture.RecordingStopped += OnSystemStopped;
                 _system = capture;
                 SystemFormat = new AudioSourceFormat(rate, channels);
+                _stopping = false; // fresh start: spontaneous restarts allowed again
                 capture.StartRecording();
                 return true;
             }
@@ -79,24 +83,29 @@ public sealed class AudioCaptureEngine : IDisposable
         if (e.Exception != null)
         {
             OnFailure("audio: loopback stopped: " + e.Exception.Message);
+            return;
         }
-        else
+        if (_stopping) return; // intentional teardown in progress — do not restart
+
+        // Device removed or default endpoint switched. This handler runs on the
+        // capture thread that is exiting, so never dispose/restart in place: the
+        // dead capture is owned by whoever nulls _system under the lock, and the
+        // restart happens off this thread.
+        var dead = sender as WasapiLoopbackCapture;
+        lock (_lock)
         {
-            // device removed or default endpoint switched — restart once
-            lock (_lock)
-            {
-                _system?.Dispose();
-                _system = null;
-            }
-            try
-            {
-                StartSystem();
-            }
+            if (!ReferenceEquals(_system, sender)) return; // someone else owns it
+            _system = null;
+        }
+        Task.Run(() =>
+        {
+            try { dead?.Dispose(); } catch { }
+            try { StartSystem(); }
             catch (Exception ex)
             {
                 OnFailure("audio: loopback restart failed: " + ex.Message);
             }
-        }
+        });
     }
 
     /// <summary>Start microphone capture at 48kHz/16bit/mono. Returns false when the device cannot open.</summary>
@@ -104,6 +113,7 @@ public sealed class AudioCaptureEngine : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed) return false;
             if (_mic != null) return true;
             try
             {
@@ -184,29 +194,44 @@ public sealed class AudioCaptureEngine : IDisposable
     /// <summary>Stop both sources (segment pause/close). Formats are cleared so the next start re-probes.</summary>
     public void Stop()
     {
+        StopSources();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        StopSources();
+    }
+
+    /// <summary>
+    /// Stop and tear down both sources. The NAudio capture thread fires
+    /// RecordingStopped on its way out, whose handler takes _lock, and Dispose()
+    /// joins that same thread — so teardown must happen OUTSIDE the lock or the
+    /// caller deadlocks (NAudio WasapiCapture captureThread.Join under lock).
+    /// </summary>
+    private void StopSources()
+    {
+        WasapiLoopbackCapture? system;
+        WaveInEvent? mic;
         lock (_lock)
         {
-            try { _system?.StopRecording(); } catch { }
-            try { _mic?.StopRecording(); } catch { }
-            try { _system?.Dispose(); } catch { }
-            try { _mic?.Dispose(); } catch { }
+            _stopping = true;
+            system = _system;
+            mic = _mic;
             _system = null;
             _mic = null;
             SystemFormat = null;
             MicFormat = null;
         }
-    }
-
-    public void Dispose()
-    {
-        lock (_lock)
+        if (system != null)
         {
-            try { _system?.StopRecording(); } catch { }
-            try { _mic?.StopRecording(); } catch { }
-            try { _system?.Dispose(); } catch { }
-            try { _mic?.Dispose(); } catch { }
-            _system = null;
-            _mic = null;
+            try { system.StopRecording(); } catch { }
+            try { system.Dispose(); } catch { }
+        }
+        if (mic != null)
+        {
+            try { mic.StopRecording(); } catch { }
+            try { mic.Dispose(); } catch { }
         }
     }
 }
