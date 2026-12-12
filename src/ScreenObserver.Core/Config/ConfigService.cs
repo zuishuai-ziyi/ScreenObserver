@@ -22,7 +22,7 @@ public sealed class ConfigService : IDisposable
     private readonly List<Action<AppConfig>> _subscribers = new();
 
     private FileSystemWatcher? _watcher;
-    private volatile bool _selfWrite;
+    private byte[]? _lastKnownFileBytes;
     private CancellationTokenSource? _reloadCts;
     private AppConfig _current;
 
@@ -54,10 +54,15 @@ public sealed class ConfigService : IDisposable
     {
         try
         {
-            if (!File.Exists(_path)) return new AppConfig();
+            if (!File.Exists(_path))
+            {
+                _lastKnownFileBytes = null;
+                return new AppConfig();
+            }
             var sealedBytes = File.ReadAllBytes(_path);
             var json = ConfigCrypto.Unseal(sealedBytes);
             var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? new AppConfig();
+            _lastKnownFileBytes = sealedBytes;
             return Migrations.Apply(config);
         }
         catch (Exception ex)
@@ -70,6 +75,7 @@ public sealed class ConfigService : IDisposable
             }
             catch { /* best effort */ }
             ConfigError?.Invoke($"Config load failed, starting fresh: {ex.Message}");
+            _lastKnownFileBytes = null;
             return new AppConfig();
         }
     }
@@ -81,7 +87,6 @@ public sealed class ConfigService : IDisposable
         lock (_lock) json = JsonSerializer.Serialize(_current, JsonOpts);
         var bytes = ConfigCrypto.Seal(json);
         paths_EnsureDir();
-        _selfWrite = true;
         try
         {
             var tmp = _path + ".tmp";
@@ -94,17 +99,14 @@ public sealed class ConfigService : IDisposable
             {
                 File.Move(tmp, _path);
             }
+            _lastKnownFileBytes = bytes;
+            // Drop any reload that a concurrent external event may have scheduled:
+            // it would race with the in-memory state we just persisted.
+            var pending = Interlocked.Exchange(ref _reloadCts, null);
+            pending?.Cancel();
+            pending?.Dispose();
         }
-        finally
-        {
-            // keep suppression active briefly so the watcher's echo events are ignored
-            var cts = new CancellationTokenSource();
-            var old = Interlocked.Exchange(ref _reloadCts, cts);
-            old?.Cancel();
-            old?.Dispose();
-            _ = Task.Delay(700, cts.Token).ContinueWith(_ => _selfWrite = false,
-                TaskScheduler.Default);
-        }
+        finally { }
     }
 
     private void paths_EnsureDir()
@@ -158,6 +160,9 @@ public sealed class ConfigService : IDisposable
             };
             _watcher.Changed += (_, _) => OnFileTouched();
             _watcher.Created += (_, _) => OnFileTouched();
+            // Save() writes via temp + File.Replace/Move, which surfaces as a Renamed
+            // event on the destination name — Changed/Created alone would never fire.
+            _watcher.Renamed += (_, _) => OnFileTouched();
             _watcher.EnableRaisingEvents = true;
         }
         catch (Exception ex)
@@ -168,7 +173,7 @@ public sealed class ConfigService : IDisposable
 
     private void OnFileTouched()
     {
-        if (_selfWrite) return;
+        if (IsWatcherEcho()) return;
         var cts = new CancellationTokenSource();
         var old = Interlocked.Exchange(ref _reloadCts, cts);
         old?.Cancel();
@@ -180,6 +185,25 @@ public sealed class ConfigService : IDisposable
         }, TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Echo suppression: the watcher fires for our own Save() as well. Compare the
+    /// on-disk bytes with the last bytes we wrote or loaded — timing windows can
+    /// swallow genuine external writes (soctl password reset right after a host
+    /// save), but byte equality cannot.
+    /// </summary>
+    private bool IsWatcherEcho()
+    {
+        try
+        {
+            if (!File.Exists(_path)) return false;
+            var current = File.ReadAllBytes(_path);
+            var known = _lastKnownFileBytes;
+            if (known is null || known.Length != current.Length) return false;
+            return current.AsSpan().SequenceEqual(known);
+        }
+        catch (IOException) { return false; }            // mid-write: let the debounced reload handle it
+        catch (UnauthorizedAccessException) { return false; }
+    }
     /// <summary>Explicit reload (also used by tests and soctl).</summary>
     public void Reload()
     {
