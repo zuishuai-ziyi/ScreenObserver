@@ -1,9 +1,12 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using ScreenObserver.Core.Config;
 using ScreenObserver.Core.Logging;
 using ScreenObserver.Core.Recording;
 using ScreenObserver.Core.Runtime;
+using ScreenObserver.Core.Storage;
+using ScreenObserver.Core.Upload;
 using ScreenObserver.App.Hosting;
 using ScreenObserver.App.UI;
 
@@ -24,8 +27,12 @@ internal sealed class HostBootstrapper : IDisposable
     private DeviceIdentity _device = null!;
     private SessionManager _session = null!;
     private HotkeyListener _hotkeys = null!;
+    private QueueDb? _queueDb;
+    private UploadAgent? _uploadAgent;
+    private System.Timers.Timer? _diskTimer;
     private IDisposable? _configSubscription;
     private bool _disposed;
+    private bool _diskAlarmShown;
 
     public HostBootstrapper(Application app)
     {
@@ -67,11 +74,25 @@ internal sealed class HostBootstrapper : IDisposable
         _config = new ConfigService(_paths);
         _config.ConfigError += error => Log.Warn("config: " + error);
 
-        _session = new SessionManager(_paths, _config, sink: null, device: _device);
+        // -- upload pipeline (M3): queue db + agent, sink feeds finalized segments --
+        _queueDb = new QueueDb(Path.Combine(_paths.DataDir, "queue.db"));
+        _uploadAgent = new UploadAgent(
+            _queueDb,
+            () => UploadModeParser.Parse(_config.Current.Upload.Mode),
+            CreateUploader,
+            () => _config.Current.Upload);
+        _uploadAgent.Start();
+
+        _session = new SessionManager(_paths, _config, sink: _uploadAgent, device: _device);
         _session.StateChanged += state => Log.Info("state -> " + state);
         _session.SessionEnded += OnSessionEnded;
         _session.Alarm += OnAlarm;
         _session.Start();
+
+        // -- disk governance (M3): watermark check every 60s + quota enforcement --
+        _diskTimer = new System.Timers.Timer(TimeSpan.FromSeconds(60)) { AutoReset = true };
+        _diskTimer.Elapsed += (_, _) => CheckDiskWatermark();
+        _diskTimer.Start();
 
         HostContext.Bind(new HostContext
         {
@@ -164,6 +185,7 @@ internal sealed class HostBootstrapper : IDisposable
     private void OnSessionEnded(string endedBy, string endIso, bool showBubble)
     {
         Log.Info($"session ended: {endedBy} at {endIso} bubble={showBubble}");
+        try { _uploadAgent?.OnSessionEnded(); } catch { /* best-effort */ }
         if (!showBubble) return;
         var prompts = _config.Current.Prompts;
         RunOnUiThread(() => EndBubble.Show(prompts.EndText, prompts.BubbleSeconds));
@@ -194,6 +216,52 @@ internal sealed class HostBootstrapper : IDisposable
         Log.Info("power mode: " + e.Mode);
     }
 
+    private WebDavUploader? CreateUploader(UploadTask? _)
+    {
+        var upload = _config.Current.Upload;
+        if (upload.Mode is "off" or "" || string.IsNullOrWhiteSpace(upload.Server))
+        {
+            return null;
+        }
+        var secret = SecretProtector.Unprotect(upload.Auth.Secret);
+        var verify = !string.Equals(upload.Verify, "none", StringComparison.OrdinalIgnoreCase);
+        var fingerprint = string.IsNullOrWhiteSpace(upload.CertFingerprint) ? null : upload.CertFingerprint;
+        return new WebDavUploader(upload.Server, upload.Auth.User, secret, fingerprint, verify);
+    }
+
+    private void CheckDiskWatermark()
+    {
+        try
+        {
+            var governor = new DiskGovernor(_paths);
+            var config = _config.Current.Disk;
+            var status = governor.CheckWatermark(config);
+
+            _session.SetDiskPause(status.ShouldPauseRecording);
+
+            if (status.ShouldPauseRecording)
+            {
+                Log.Warn($"disk watermark: total={status.TotalDataBytes / (1024.0 * 1024):F0}MB " +
+                         $"free={status.DriveFreeBytes / (1024.0 * 1024):F0}MB pause={status.ShouldPauseRecording}");
+                if (!_diskAlarmShown)
+                {
+                    _diskAlarmShown = true;
+                    RunOnUiThread(() => EndBubble.Show("磁盘水位不足，已暂停录制", 6, BubbleTone.Warning));
+                }
+                // EnforceQuota only removes done/skipped uploads; never pending data.
+                governor.EnforceQuota(config);
+            }
+            else if (_diskAlarmShown)
+            {
+                _diskAlarmShown = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("disk governor failed: " + ex.Message, ex);
+        }
+    }
+
     private void RunOnUiThread(Action action)
     {
         var dispatcher = _app.Dispatcher;
@@ -221,12 +289,31 @@ internal sealed class HostBootstrapper : IDisposable
 
         try
         {
+            _diskTimer?.Stop();
+            _diskTimer?.Dispose();
+            _diskTimer = null;
+        }
+        catch { /* best-effort */ }
+
+        try
+        {
             _session.Dispose();
         }
         catch (Exception ex)
         {
             Log.Error("session dispose failed: " + ex);
         }
+
+        try
+        {
+            _uploadAgent?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("upload agent dispose failed: " + ex);
+        }
+        _uploadAgent = null;
+        _queueDb = null;
 
         _hotkeys.Dispose();
 

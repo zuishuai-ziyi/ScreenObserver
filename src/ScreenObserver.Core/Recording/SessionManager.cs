@@ -46,6 +46,7 @@ public sealed class SessionManager : IDisposable
     private ScheduleEvaluator.ManualState _manual = ScheduleEvaluator.ManualState.None;
     private bool _manualStopRequested;      // hotkey stop → endedBy=manualStop + bubble
     private bool _degradeRequested;         // provider/audio failure → silent restart
+    private volatile bool _diskPauseRequested; // DiskGovernor watermark → pause recording
 
     private readonly List<IScreenCaptureProvider> _providers = new();
     private readonly List<Task> _pendingFinalizers = new();
@@ -241,7 +242,7 @@ public sealed class SessionManager : IDisposable
                     EndPausedSession();
                     break;
                 }
-                if (IdleMonitor.GetIdleMilliseconds() < 5000)
+                if (!_diskPauseRequested && IdleMonitor.GetIdleMilliseconds() < 5000)
                 {
                     ResumeSession(config);
                 }
@@ -256,11 +257,18 @@ public sealed class SessionManager : IDisposable
 
     private void TickRecording(ActivePlan plan, AppConfig config)
     {
+        // disk watermark pause (PLN-001 7.4: over quota / low free → pause + alarm)
+        if (_diskPauseRequested)
+        {
+            PauseSession("disk");
+            return;
+        }
+
         // idle pause (user gone → close segment silently, no bubble)
         var pauseAfter = config.Schedule.Idle.PauseAfterMin;
         if (pauseAfter > 0 && IdleMonitor.GetIdleMilliseconds() > pauseAfter * 60_000.0)
         {
-            PauseSession();
+            PauseSession("idle");
             return;
         }
 
@@ -515,10 +523,27 @@ public sealed class SessionManager : IDisposable
         StartSession(plan, config);
     }
 
-    private void PauseSession()
+    /// <summary>Disk watermark control (PLN-001 7.4): while set, an active session pauses;
+    /// resumed automatically once the flag clears.</summary>
+    public void SetDiskPause(bool pause)
+    {
+        if (_diskPauseRequested == pause) return;
+        _diskPauseRequested = pause;
+        Log.Info("disk pause requested: " + pause);
+        if (pause && State is SessionState.Recording or SessionState.Rotating)
+        {
+            _wake.Set();
+        }
+        if (!pause && State == SessionState.Paused)
+        {
+            _wake.Set();
+        }
+    }
+
+    private void PauseSession(string reason)
     {
         State = SessionState.Paused;
-        Log.Info("idle pause: closing segment and pausing capture");
+        Log.Info(reason + " pause: closing segment and pausing capture");
         StopCaptureSourcesSync();
         _pendingFinalizers.Add(CloseSegmentAsync(quick: false));
     }
