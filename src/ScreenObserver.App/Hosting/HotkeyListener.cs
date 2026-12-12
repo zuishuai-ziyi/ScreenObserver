@@ -72,49 +72,9 @@ internal sealed class HotkeyListener : IDisposable
         return IntPtr.Zero;
     }
 
-    /// <summary>Parse "Ctrl+Alt+Shift+F10" style specs (case-insensitive; Win key allowed).</summary>
+    /// <summary>Parse "Ctrl+Alt+Shift+F10" style specs (delegates to Core HotkeySpec).</summary>
     internal static bool TryParse(string spec, out uint mods, out uint vk)
-    {
-        mods = 0;
-        vk = 0;
-        if (string.IsNullOrWhiteSpace(spec)) return false;
-
-        var keyToken = "";
-        foreach (var raw in spec.Split('+'))
-        {
-            var token = raw.Trim();
-            if (token.Length == 0) continue;
-            if (token.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || token.Equals("Control", StringComparison.OrdinalIgnoreCase))
-            {
-                mods |= NativeMethods.MOD_CONTROL;
-            }
-            else if (token.Equals("Alt", StringComparison.OrdinalIgnoreCase))
-            {
-                mods |= NativeMethods.MOD_ALT;
-            }
-            else if (token.Equals("Shift", StringComparison.OrdinalIgnoreCase))
-            {
-                mods |= NativeMethods.MOD_SHIFT;
-            }
-            else if (token.Equals("Win", StringComparison.OrdinalIgnoreCase) || token.Equals("Meta", StringComparison.OrdinalIgnoreCase))
-            {
-                mods |= NativeMethods.MOD_WIN;
-            }
-            else if (keyToken.Length == 0)
-            {
-                keyToken = token;
-            }
-            else
-            {
-                return false; // two non-modifier tokens
-            }
-        }
-
-        if (keyToken.Length == 0 || mods == 0) return false;
-        if (!Enum.TryParse<System.Windows.Input.Key>(keyToken, true, out var key)) return false;
-        vk = (uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey(key);
-        return vk != 0;
-    }
+        => ScreenObserver.Core.Config.HotkeySpec.TryParse(spec, out mods, out vk);
 
     private void Teardown()
     {

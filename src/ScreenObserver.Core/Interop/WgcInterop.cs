@@ -9,7 +9,7 @@ namespace ScreenObserver.Core.Interop;
 /// WGC activation + interop helpers (Windows.Graphics.Capture from a desktop app).
 /// Allows monitor capture item creation and WinRT IDirect3DDevice bridging.
 /// </summary>
-internal static class WgcInterop
+public static class WgcInterop
 {
     private static readonly Guid IID_IUnknown = new("00000000-0000-0000-C000-000000000046");
     private static readonly Guid IID_IGraphicsCaptureItem = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");

@@ -23,8 +23,14 @@ public sealed class AppPaths
     public string LogsDir { get; }
 
     public static string HostExeName => $"{RuntimeIdentity.Current}.exe";
-    public static string SyncTaskName => $"{RuntimeIdentity.Current}Sync";
-    public static string HealthTaskName => $"{RuntimeIdentity.Current}Sync-Health";
+    public static string SyncTaskName => SyncTaskNameFor(RuntimeIdentity.Current);
+    public static string HealthTaskName => HealthTaskNameFor(RuntimeIdentity.Current);
+
+    /// <summary>Autostart task name for an explicit identity (soctl install path).</summary>
+    public static string SyncTaskNameFor(string identity) => $"{identity}Sync";
+
+    /// <summary>Watchdog task name for an explicit identity (soctl install path).</summary>
+    public static string HealthTaskNameFor(string identity) => $"{identity}Sync-Health";
 
     private AppPaths(string root, string binDir)
     {
@@ -45,7 +51,9 @@ public sealed class AppPaths
         var root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             RuntimeIdentity.Current);
-        return new AppPaths(root, AppContext.BaseDirectory);
+        // canonical installed layout: binaries live in the root's bin subdir. When running
+        // from a dev tree (no install), EncoderPath/ProbePath fall back to AppContext.BaseDirectory.
+        return new AppPaths(root, Path.Combine(root, "bin"));
     }
 
     /// <summary>Explicit layout for tests / --archive tools.</summary>

@@ -236,6 +236,18 @@ public sealed class QueueDb : IDisposable
         }
     }
 
+    /// <summary>Flush (queue flush): remove every not-yet-uploaded row. Done rows are kept for audit.</summary>
+    public int FlushPending()
+    {
+        lock (_lock)
+        {
+            var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM upload_queue WHERE state IN ('pending', 'uploading', 'failed', 'aborted')";
+            return cmd.ExecuteNonQuery();
+        }
+    }
+
     public void Compact()
     {
         lock (_lock)
