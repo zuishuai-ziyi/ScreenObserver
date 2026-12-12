@@ -146,7 +146,7 @@ internal sealed class HostBootstrapper : IDisposable
                 }
 
                 // PLN-001 2.4: password gate before the settings window
-                if (!PasswordGateWindow.RequestAccess(null, _config))
+                if (!ConfigUI.PasswordGateWindow.RequestAccess(null, _config))
                 {
                     Log.Info("settings gate denied");
                     return;

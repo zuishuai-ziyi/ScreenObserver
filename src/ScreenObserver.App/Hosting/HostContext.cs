@@ -2,13 +2,14 @@ using ScreenObserver.Core.Config;
 using ScreenObserver.Core.Recording;
 using ScreenObserver.Core.Runtime;
 
+using ScreenObserver.ConfigUI;
 namespace ScreenObserver.App.Hosting;
 
 /// <summary>
 /// Runtime holder set by HostBootstrapper, consumed by the settings UI.
 /// Keeps the UI decoupled from the bootstrapper lifecycle.
 /// </summary>
-public sealed class HostContext
+public sealed class HostContext : IEditorHost
 {
     public static HostContext? Current { get; private set; }
 

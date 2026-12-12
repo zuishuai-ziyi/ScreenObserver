@@ -10,10 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
-    <PackageReference Include="LibVLCSharp.WPF" Version="3.10.2" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
     <ProjectReference Include="..\ScreenObserver.Core\ScreenObserver.Core.csproj" />
+    <ProjectReference Include="..\ScreenObserver.ConfigUI\ScreenObserver.ConfigUI.csproj" />
   </ItemGroup>
 
 </Project>

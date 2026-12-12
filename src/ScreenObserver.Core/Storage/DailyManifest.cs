@@ -34,7 +34,7 @@ public sealed record SegmentEntry(
 
 /// <summary>
 /// Daily manifest.json (§4.4): read-modify-write with atomic replace. Written by the recorder,
-/// read by the Reviewer and the uploader.
+/// read by the uploader and external tooling.
 /// </summary>
 public sealed class DailyManifest
 {

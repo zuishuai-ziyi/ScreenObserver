@@ -141,7 +141,7 @@ public static class Program
         var hostDest = Path.Combine(binDir, identity + ".exe");
         File.Copy(hostSource, hostDest, overwrite: true);
 
-        // copy the whole package (runtime DLLs, WGC/audio deps, Reviewer assets) — the source
+        // copy the whole package (runtime DLLs, WGC/audio deps): the source
         // is a complete publish bundle; skipping non-exe files leaves a broken self-contained layout.
         foreach (var file in Directory.EnumerateFiles(source))
         {

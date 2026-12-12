@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>例外日编辑（日期 + 备注）。</summary>
 public partial class ExceptionDayDialog : Window

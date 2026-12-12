@@ -1,16 +1,15 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using ScreenObserver.App.Hosting;
 using ScreenObserver.Core.Config;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>安全页：修改主密码 + 热键设置。</summary>
 public partial class SecurityPage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
-    public SecurityPage(HostContext host)
+    private readonly IEditorHost Host;
+    public SecurityPage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();
@@ -121,7 +120,7 @@ public partial class SecurityPage : UserControl, ISettingsPage
         parts.Add(name);
         var spec = string.Join("+", parts);
 
-        if (!Hosting.HotkeyListener.TryParse(spec, out _, out _))
+        if (!HotkeySpec.TryParse(spec, out _, out _))
         {
             display.Text = "无法注册此组合（可能被占用或格式不支持）。";
             return;

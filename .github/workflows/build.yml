@@ -47,6 +47,9 @@ jobs:
           if ($LASTEXITCODE -ge 8) { throw "robocopy app failed ($LASTEXITCODE)" }
           $global:LASTEXITCODE = 0
           # Reviewer and soctl live in the same dir; merge outputs
+          # (Reviewer is the standalone config editor; it shares the host's
+          # theme+config pages via ScreenObserver.ConfigUI and no longer ships
+          # LibVLC / any video playback, so the package has no libvlc content.)
           robocopy $out\reviewer $pkg /E /NFL /NDL /NJH /NJS /NP /XF *.pdb
           if ($LASTEXITCODE -ge 8) { throw "robocopy reviewer failed ($LASTEXITCODE)" }
           $global:LASTEXITCODE = 0
@@ -56,14 +59,23 @@ jobs:
           Copy-Item tools\ffmpeg\ffmpeg.lock.json $pkg -Force
           $zip = "artifacts\ScreenObserver-win-x64.zip"
           Compress-Archive -Path $pkg -DestinationPath $zip -Force
-          # guard against shipping a broken package again: LibVLC natives must be in the zip
+          # guard against shipping a broken package: the four entry-point exes
+          # plus the shared ConfigUI assembly must all be in the zip
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try
           {
-            $natives = @($archive.Entries | Where-Object { $_.FullName -like "*/libvlc/win-x64/*.dll" })
-            if ($natives.Count -lt 3) { throw "zip has only $($natives.Count) libvlc natives — Reviewer playback would be broken" }
-            Write-Host "package verified: $($natives.Count) libvlc native dlls in zip"
+            $names = @($archive.Entries | ForEach-Object { $_.FullName })
+            foreach ($must in @(
+              'ScreenObserver.exe', 'Reviewer.exe', 'soctl.exe',
+              'nxenc.exe', 'nxprobe.exe',
+              'ScreenObserver.ConfigUI.dll'))
+            {
+              if (-not ($names -contains $must)) { throw "zip is missing $must" }
+            }
+            $libvlc = @($names | Where-Object { $_ -like "*libvlc*" })
+            if ($libvlc.Count -gt 0) { throw "zip still contains libvlc content ($($libvlc[0])) — playback should be gone" }
+            Write-Host "package verified: entry-point exes + ConfigUI present, no libvlc content"
           }
           finally { $archive.Dispose() }
 

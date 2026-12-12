@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Company>ScreenObserver contributors</Company>
     <Authors>ScreenObserver contributors</Authors>
     <Copyright>MIT License</Copyright>

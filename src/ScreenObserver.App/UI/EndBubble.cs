@@ -15,12 +15,12 @@ namespace ScreenObserver.App.UI;
 internal static class EndBubble
 {
     // Theme tokens (PLN-001 4.5)
-    private static readonly Color PanelColor = FromHex(0x26, 0x27, 0x2C);
-    private static readonly Color BorderColor = FromHex(0x33, 0x34, 0x3A);
-    private static readonly Color TextColor = FromHex(0xE6, 0xE6, 0xE8);
-    private static readonly Color AccentColor = FromHex(0x4F, 0xA3, 0xA3);
-    private static readonly Color WarnColor = FromHex(0xC9, 0xA2, 0x27);
-    private static readonly Color ErrorColor = FromHex(0xC0, 0x57, 0x4F);
+    private static readonly Color PanelColor = FromHex(0xF8, 0xFB, 0xFD);
+    private static readonly Color BorderColor = FromHex(0xC7, 0xD7, 0xE4);
+    private static readonly Color TextColor = FromHex(0x1C, 0x33, 0x46);
+    private static readonly Color AccentColor = FromHex(0x2C, 0x7D, 0xA0);
+    private static readonly Color WarnColor = FromHex(0x9C, 0x6D, 0x1E);
+    private static readonly Color ErrorColor = FromHex(0xBA, 0x4A, 0x42);
 
     private static readonly List<Window> OpenBubbles = [];
 

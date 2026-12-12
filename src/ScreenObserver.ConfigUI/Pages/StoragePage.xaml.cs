@@ -2,16 +2,15 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using ScreenObserver.App.Hosting;
 using ScreenObserver.Core.Runtime;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>存储页：配额/水位设置 + 当前占用 + 手动清理。</summary>
 public partial class StoragePage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
-    public StoragePage(HostContext host)
+    private readonly IEditorHost Host;
+    public StoragePage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();

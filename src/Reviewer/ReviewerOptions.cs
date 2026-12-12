@@ -1,14 +1,15 @@
 using System.IO;
+
 namespace Reviewer;
 
 /// <summary>
-/// Locate the data root: --root wins (dev/testing), then the installed layout
-/// %LocalAppData%\{identity}\data with identity from --identity or detected from
-/// the host exe sitting beside Reviewer.exe.
+/// Locate the identity root: --root wins (dev/testing, dir that contains
+/// config\config.dat), then %LocalAppData%\{identity} with identity from
+/// --identity or detected from the host exe sitting beside Reviewer.exe.
 /// </summary>
 public static class ReviewerOptions
 {
-    public static (string dataRoot, string identity) Parse(string[] args)
+    public static (string? root, string identity) Parse(string[] args)
     {
         string? root = null;
         var identity = DetectIdentity();
@@ -16,12 +17,6 @@ public static class ReviewerOptions
         {
             if (args[i] is "--root" or "-r" && i + 1 < args.Length) root = args[++i];
             else if (args[i] is "--identity" or "-i" && i + 1 < args.Length) identity = args[++i];
-        }
-        if (root is null)
-        {
-            root = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                identity, "data");
         }
         return (root, identity);
     }

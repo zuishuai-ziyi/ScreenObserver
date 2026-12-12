@@ -13,7 +13,7 @@ ScreenObserver-win-x64/
   ScreenObserver.exe   常驻宿主（安装时按 --identity 改名）
   nxenc.exe            FFmpeg（LGPL 构建改名）
   nxprobe.exe          FFprobe（LGPL 构建改名）
-  Reviewer.exe         审查器
+  Reviewer.exe         独立配置编辑器（与设置窗同源页面）
   soctl.exe            管理命令行
   ffmpeg.lock.json     编码器二进制锁定记录（版本 + SHA-256）
 ```
@@ -41,7 +41,7 @@ soctl install --source <发布包目录> --identity SomeNeutralName
 
 - **唤出设置**：默认热键 `Ctrl+Alt+Shift+F9` → 输入主密码 → 设置窗（可改热键）
 - **手动启停录制**：默认热键 `Ctrl+Alt+Shift+F10`（优先级高于计划）
-- **审查**：直接运行 `Reviewer.exe`（或设置窗"打开审查器"）
+- **改配置**：直接运行 `Reviewer.exe`（与主机设置窗同一套页面，改动热加载生效，需主密码）
 
 ## 卸载
 

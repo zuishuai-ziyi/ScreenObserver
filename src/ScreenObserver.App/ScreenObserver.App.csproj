@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ScreenObserver.Core\ScreenObserver.Core.csproj" />
+    <ProjectReference Include="..\ScreenObserver.ConfigUI\ScreenObserver.ConfigUI.csproj" />
   </ItemGroup>
 
 </Project>

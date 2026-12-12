@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ScreenObserver.App.Hosting;
+using ScreenObserver.ConfigUI;
 using ScreenObserver.Core.Scheduling;
 
 namespace ScreenObserver.App.UI.Pages;

@@ -22,6 +22,7 @@ public sealed class ConfigService : IDisposable
     private readonly List<Action<AppConfig>> _subscribers = new();
 
     private FileSystemWatcher? _watcher;
+    private int _disposed;
     private byte[]? _lastKnownFileBytes;
     private CancellationTokenSource? _reloadCts;
     private AppConfig _current;
@@ -174,11 +175,24 @@ public sealed class ConfigService : IDisposable
     private void OnFileTouched()
     {
         if (IsWatcherEcho()) return;
+        if (Volatile.Read(ref _disposed) == 1) return;
         var cts = new CancellationTokenSource();
+        var token = cts.Token;
         var old = Interlocked.Exchange(ref _reloadCts, cts);
         old?.Cancel();
         old?.Dispose();
-        _ = Task.Delay(500, cts.Token).ContinueWith(t =>
+        // Dispose() may have raced us: stop the watcher first, but an event already
+        // in flight could still land here. Hand our CTS back so it is not leaked.
+        if (Volatile.Read(ref _disposed) == 1)
+        {
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _reloadCts, null, cts), cts))
+            {
+                cts.Cancel();
+                cts.Dispose();
+            }
+            return;
+        }
+        _ = Task.Delay(500, token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
             Reload();
@@ -219,9 +233,19 @@ public sealed class ConfigService : IDisposable
 
     public void Dispose()
     {
-        _reloadCts?.Cancel();
-        _reloadCts?.Dispose();
-        _watcher?.Dispose();
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
+        // Stop the watcher FIRST: no new file events may fire once teardown begins,
+        // otherwise an in-flight Renamed could reach OnFileTouched and touch a CTS
+        // we are about to dispose (ObjectDisposedException on an IO thread).
+        var watcher = Interlocked.Exchange(ref _watcher, null);
+        if (watcher != null)
+        {
+            try { watcher.EnableRaisingEvents = false; } catch { }
+            watcher.Dispose();
+        }
+        var cts = Interlocked.Exchange(ref _reloadCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
     }
 }
 

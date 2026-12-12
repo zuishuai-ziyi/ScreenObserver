@@ -1,15 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
-using ScreenObserver.App.Hosting;
 using ScreenObserver.Core.Capture;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>监听页：显示器复选 + 音频选择 + 手动模式默认。</summary>
 public partial class MonitorsPage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
+    private readonly IEditorHost Host;
     private sealed class MonitorRow
     {
         public required string Key { get; init; }
@@ -21,7 +20,7 @@ public partial class MonitorsPage : UserControl, ISettingsPage
 
     private readonly ObservableCollection<MonitorRow> _rows = [];
 
-    public MonitorsPage(HostContext host)
+    public MonitorsPage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();

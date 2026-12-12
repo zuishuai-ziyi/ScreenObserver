@@ -1,14 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
-using ScreenObserver.App.Hosting;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>WebDAV 页：上传模式 + 服务器 + 连接测试 + 传输选项。</summary>
 public partial class WebDavPage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
-    public WebDavPage(HostContext host)
+    private readonly IEditorHost Host;
+    public WebDavPage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();

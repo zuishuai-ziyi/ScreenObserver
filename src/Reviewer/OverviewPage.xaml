@@ -1,0 +1,40 @@
+<UserControl x:Class="Reviewer.OverviewPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="概览" />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,16"
+                       Text="这里是独立的配置编辑器：所有修改会立即写入配置文件；正在运行的录制主机会自动热加载，无需重启。" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="身份与路径" />
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Caption}" Text="运行身份" />
+                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="IdentityText" Style="{StaticResource MonoValue}" Margin="0,2,0,8" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Caption}" Text="主机状态" />
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="HostText" Style="{StaticResource MonoValue}" Margin="0,2,0,8" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource Caption}" Text="配置文件" />
+                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="ConfigText" Style="{StaticResource MonoValue}" Margin="0,2,0,8" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource Caption}" Text="数据目录" />
+                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="DataText" Style="{StaticResource MonoValue}" Margin="0,2,0,8" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource Caption}" Text="日志目录" />
+                <TextBlock Grid.Row="4" Grid.Column="1" x:Name="LogsText" Style="{StaticResource MonoValue}" Margin="0,2,0,8" TextTrimming="CharacterEllipsis" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Margin="0,16,0,0" Text="提示" />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Text="&#8226; 录制主机通常随系统自启并在后台运行，可在“概览”页确认其状态。&#10;&#8226; 修改录制计划、显示器、上传、存储、采集与安全设置后保存即生效。&#10;&#8226; 忘记密码时可用 soctl.exe password reset 重置。" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

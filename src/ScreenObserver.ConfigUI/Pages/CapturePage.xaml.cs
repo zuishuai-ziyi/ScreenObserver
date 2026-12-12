@@ -1,15 +1,14 @@
 using System.Windows;
 using System.Windows.Controls;
-using ScreenObserver.App.Hosting;
 using ScreenObserver.Core.Runtime;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>捕获页：帧率/段长/画质/后端/空闲暂停 + 编码器探测信息。</summary>
 public partial class CapturePage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
-    public CapturePage(HostContext host)
+    private readonly IEditorHost Host;
+    public CapturePage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();

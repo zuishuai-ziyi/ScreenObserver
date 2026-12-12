@@ -1,4 +1,4 @@
-<UserControl x:Class="ScreenObserver.App.UI.Pages.WebDavPage"
+<UserControl x:Class="ScreenObserver.ConfigUI.Pages.WebDavPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20">

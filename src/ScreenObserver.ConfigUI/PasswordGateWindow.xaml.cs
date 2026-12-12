@@ -3,7 +3,7 @@ using System.Windows.Input;
 using ScreenObserver.Core.Config;
 using ScreenObserver.Core.Runtime;
 
-namespace ScreenObserver.App.UI;
+namespace ScreenObserver.ConfigUI;
 
 /// <summary>
 /// Password gate for the settings window (PLN-001 2.4).

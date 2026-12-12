@@ -1,18 +1,17 @@
 using System.Windows;
 using System.Windows.Controls;
-using ScreenObserver.App.Hosting;
 using ScreenObserver.Core.Config;
 
-namespace ScreenObserver.App.UI.Pages;
+namespace ScreenObserver.ConfigUI.Pages;
 
 /// <summary>日程页：规则编辑 + 例外日。所有修改 500ms 去抖保存整个 Schedule 节。</summary>
 public partial class SchedulePage : UserControl, ISettingsPage
 {
-    private readonly HostContext Host;
+    private readonly IEditorHost Host;
     private ScheduleConfig _draft;
     private bool _loading;
 
-    public SchedulePage(HostContext host)
+    public SchedulePage(IEditorHost host)
     {
         Host = host;
         InitializeComponent();

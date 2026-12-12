@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using ScreenObserver.App.Hosting;
+using ScreenObserver.ConfigUI;
 
 namespace ScreenObserver.App.UI.Pages;
 
